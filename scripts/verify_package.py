@@ -18,6 +18,9 @@ with gzip.open(path, "rb") as f:
 with tarfile.open(path, "r:gz") as archive:
     members = archive.getmembers()
     assert len(members) <= 2000, "More than 2000 entries"
+    directories = {str(parent) for member in members for parent in pathlib.PurePosixPath(member.name).parents if str(parent) != "."}
+    directories.update(member.name.rstrip("/") for member in members if member.isdir())
+    assert sum(member.isfile() for member in members) + len(directories) <= 2000, "Files and implicit directories exceed Hub 1.6 limit"
     assert all(m.isfile() or m.isdir() for m in members), "Unsupported tar member"
     assert all(m.size <= 8 * 1024**2 for m in members), "Oversized file"
     assert sum(m.size for m in members) <= 64 * 1024**2, "Expanded payload too large"

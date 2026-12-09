@@ -40,7 +40,11 @@ export interface NodeInfo {
   cpu_name?: string;
   cpu_cores?: number;
   traffic_limit?: number;
+  traffic_base?: number;
   traffic_mode?: string;
+  day_rx?: number;
+  day_tx?: number;
+  month_start?: string;
   month_used?: number;
   month_rx?: number;
   month_tx?: number;

@@ -71,6 +71,52 @@ const node = {
   expires_in: 20,
 };
 
+test("Hub 1.6 decimal traffic applies to cards and details and updates with snapshots", async ({
+  page,
+}) => {
+  const decimal = {
+    ...node,
+    traffic_base: 1000,
+    traffic_limit: 1e12,
+    month_used: 1e11,
+    total_rx: 5e11,
+    total_tx: 5e11,
+    day_rx: 1e9,
+    day_tx: 2e9,
+    month_start: "2026-12-01",
+    expires_in: 1,
+    expires_at: "2000-01-01",
+    metrics: { ...metrics, mem_total: 1024 ** 3, mem_used: 1024 ** 2 },
+  };
+  const backend = await hub(page, { nodes: [decimal] });
+  await page.goto("/");
+  await expect(page.locator(".traffic-value")).toHaveText("900.0 GB / 1.0 TB");
+  await expect(page.locator(".traffic-meter .meter-number")).toHaveText("10%");
+  await expect(page.locator(".node-note")).toContainText("1 天后到期");
+  await page.goto("/#/node/1");
+  await page.locator('[data-tab="network"]').click();
+  await expect(page.locator(".traffic-block")).toContainText("100.0 GB");
+  await expect(page.locator(".traffic-block")).toContainText("1.0 TB");
+  const field = (name: string) =>
+    page
+      .locator(".properties div")
+      .filter({ has: page.locator("dt", { hasText: new RegExp(`^${name}$`) }) })
+      .locator("dd");
+  await expect(field("当日接收（Hub）")).toHaveText("1.0 GB");
+  await expect(field("当日发送（Hub）")).toHaveText("2.0 GB");
+  await expect(field("本期起始（Hub）")).toHaveText("2026-12-01");
+  await expect(field("流量计量")).toHaveText("1000 进制");
+  await page.locator('[data-tab="hardware"]').click();
+  await expect(field("内存总量")).toHaveText("1.0 GB");
+  await page.goto("/");
+  backend
+    .socket()!
+    .send(JSON.stringify({ nodes: [{ ...decimal, traffic_base: 1024 }] }));
+  await expect(page.locator(".traffic-value")).toHaveText(
+    "838.2 GB / 931.3 GB",
+  );
+});
+
 for (const width of [390, 1920]) {
   test(`offline and warning cards have explicit themed signals at ${width}px`, async ({
     page,

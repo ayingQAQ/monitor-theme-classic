@@ -10,7 +10,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Download official Hub and check published archive
+      - name: Download official Hub 1.6.0 and check published archive
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_TOKEN: ${{ github.token }}
@@ -20,7 +20,7 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/monitor-classic-hub"
           cd "$RUNNER_TEMP/monitor-classic-hub"
-          gh release download --repo monitor-probe/monitor --pattern monitor-hub-x86_64-unknown-linux-musl --pattern sha256sums.txt
+          gh release download v1.6.0 --repo monitor-probe/monitor --pattern monitor-hub-x86_64-unknown-linux-musl --pattern sha256sums.txt
           sha256sum --ignore-missing -c sha256sums.txt
           chmod +x monitor-hub-x86_64-unknown-linux-musl
           git clone --depth 1 https://github.com/monitor-probe/themes.git catalog

@@ -130,10 +130,13 @@ export function sanitizeNodes(value: unknown): NodeInfo[] {
         "hostname",
         "remark",
         "expires_at",
+        "month_start",
       ]) {
         if (next[key] !== null && typeof next[key] !== "string")
           delete next[key];
       }
+      if (next.traffic_base !== 1000 && next.traffic_base !== 1024)
+        delete next.traffic_base;
       // A malformed payload remains distinct from metrics:null (first report pending).
       if (!n.online) next.metrics = null;
       else if (n.metrics !== null && n.metrics !== undefined) {

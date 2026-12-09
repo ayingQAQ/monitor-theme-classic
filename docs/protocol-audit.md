@@ -1,8 +1,19 @@
 # 协议、框架与接口核对
 
-检查日期：2026-10-13。范围为 Monitor Classic 当前源码、构建和安装包；不涉及修改 Monitor Hub 或 agent。
+检查日期：2026-12-09。范围为 Monitor Classic 当前源码、构建和安装包；不涉及修改 Monitor Hub 或 agent。
 
 依据：[官方主题开发指南](https://monitor-document.pages.dev/dev/theme)、[官方架构与协议](https://monitor-document.pages.dev/dev/architecture)。
+
+## Hub 1.6.0 适配
+
+对照官方 tag `v1.6.0`（commit `c08d61fa46315cae33711016bbed194c213ba8f9`）的 [`NodeView` / `MetricsView`](https://github.com/monitor-probe/monitor/blob/v1.6.0/src/api.rs)、[`主题安装校验`](https://github.com/monitor-probe/monitor/blob/v1.6.0/src/frontend.rs) 和[发布说明](https://github.com/monitor-probe/monitor/releases/tag/v1.6.0)核对：
+
+- `/api/me`、`/api/nodes`、`/api/ws?gzip`、指标/探测历史和主题配置的读取路径保持兼容。agent 的省略重复字段优化在 Hub 端补齐，浏览器仍接收完整节点快照，不应将其当成增量帧自行合并。
+- 新增公共字段 `traffic_base` 为 1000 或 1024。卡片额度、已用、剩余以及详情的日/月/累计流量统一使用节点进制；流量百分比仍以原始字节计算。内存、硬盘不受商家计量影响，瞬时速率仍是十进制 bit/s。旧 Hub 缺字段或非法进制时回退 1024。
+- 详情展示公共字段 `day_rx`、`day_tx`、`month_start`；旧响应缺字段时显示 `N/A` / 未提供，不根据浏览器日期猜测或重新清零。
+- `expires_in` 已由 Hub 按商家时区计算，继续优先使用，包括明确的 `null`。精确重置时间 `traffic_reset_time`、商家时区 `billing_timezone` 属于后台完整视图字段，公开主题不增加后台读取接口，也不推断私有配置。
+- 安装包文件和隐含目录合计计入 2000 上限；本地包验证补充相同计数。发布后的实际安装检查固定下载官方 `v1.6.0` 二进制并核验其 SHA-256，再运行官方主题列表检查器。
+- 浏览器回归覆盖 1000 计量的卡片/详情、在线变更进制、内存单位隔离和 `expires_in` 优先级；格式化测试覆盖 1024、旧 Hub、非法进制、零值与缺失值。
 
 ## 框架和职责
 

@@ -4,8 +4,28 @@ import { nodeState, age, expDays, speed, locationName } from "../src/format.ts";
 import { sanitizeNodes, getMe } from "../src/api.ts";
 import { chartSvg, chartFromHistory } from "../src/chart.ts";
 import { loadConfig, defaults } from "../src/config.ts";
-import { warningReasons } from "../src/format.ts";
+import { warningReasons, bytes, trafficBytes } from "../src/format.ts";
 const base = { id: 1, name: "Node", online: true };
+test("Hub 1.6 provider traffic base leaves hardware units and legacy defaults intact", () => {
+  assert.equal(trafficBytes({ ...base, traffic_base: 1000 }, 1e12), "1.0 TB");
+  assert.equal(
+    trafficBytes({ ...base, traffic_base: 1024 }, 1024 ** 4),
+    "1.0 TB",
+  );
+  for (const traffic_base of [undefined, 0, 999, NaN, "1000"])
+    assert.equal(
+      trafficBytes({ ...base, traffic_base } as never, 1024 ** 3),
+      "1.0 GB",
+    );
+  assert.equal(bytes(1024 ** 3), "1.0 GB");
+  assert.equal(trafficBytes({ ...base, traffic_base: 1000 }, null), "N/A");
+  assert.equal(trafficBytes({ ...base, traffic_base: 1000 }, 0), "0 B");
+  const [safe] = sanitizeNodes([
+    { ...base, traffic_base: "1000", month_start: {} },
+  ]);
+  assert.equal(safe.traffic_base, undefined);
+  assert.equal(safe.month_start, undefined);
+});
 test("warning reasons explain load and expiry using the existing thresholds", () => {
   const metrics = {
     cpu: 90,

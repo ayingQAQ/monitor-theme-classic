@@ -13,16 +13,26 @@ export const diskValue = (n: NodeInfo): number | null =>
   percent(n.metrics?.disk_used, n.metrics?.disk_total ?? n.disk_total);
 export const fmtPercent = (n: number | null): string =>
   n === null ? "N/A" : `${n.toFixed(n % 1 === 0 ? 0 : 1)}%`;
-export function bytes(value: number | undefined | null, digits = 1): string {
+export function bytes(
+  value: number | undefined | null,
+  digits = 1,
+  base: 1000 | 1024 = 1024,
+): string {
   if (!valid(value)) return "N/A";
   const units = ["B", "KB", "MB", "GB", "TB", "PB"];
   let i = 0;
   let v = value;
-  while (v >= 1024 && i < units.length - 1) {
-    v /= 1024;
+  while (v >= base && i < units.length - 1) {
+    v /= base;
     i++;
   }
   return `${v.toFixed(i ? digits : 0)} ${units[i]}`;
+}
+export function trafficBytes(
+  n: NodeInfo,
+  value: number | undefined | null,
+): string {
+  return bytes(value, 1, n.traffic_base === 1000 ? 1000 : 1024);
 }
 export function speed(value: number | undefined | null): string {
   if (!valid(value)) return "N/A";

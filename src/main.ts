@@ -21,6 +21,7 @@ import {
   ramValue,
   speed,
   valid,
+  trafficBytes,
   warningReasons,
 } from "./format.js";
 import { chartSvg, chartFromHistory, demoChart } from "./chart.js";
@@ -431,6 +432,7 @@ function detailField(label: string, value: unknown) {
   return `<div><dt>${html(label)}</dt><dd>${html(value)}</dd></div>`;
 }
 function trafficBlock(n: NodeInfo): string {
+  const traffic = (value: number | null | undefined) => trafficBytes(n, value);
   const limit = valid(n.traffic_limit) ? n.traffic_limit : null;
   const used = valid(n.month_used) ? n.month_used : null;
   const rx = n.total_rx ?? n.metrics?.total_rx;
@@ -441,10 +443,11 @@ function trafficBlock(n: NodeInfo): string {
       ? "不限量"
       : limit === null || used === null
         ? "N/A"
-        : bytes(Math.max(0, limit - used));
-  return `<div class="traffic-block"><div><span>周期额度</span><strong>${limit === 0 ? "不限量" : bytes(limit)}</strong></div><div><span>本期已用</span><strong>${bytes(used)}</strong></div><div><span>剩余流量</span><strong class="${limit && used !== null && used >= limit ? "expiry-warning" : "traffic-remaining"}">${remaining}</strong></div><div><span>累计总流量</span><strong>${bytes(total)}</strong></div></div>`;
+        : traffic(Math.max(0, limit - used));
+  return `<div class="traffic-block"><div><span>周期额度</span><strong>${limit === 0 ? "不限量" : traffic(limit)}</strong></div><div><span>本期已用</span><strong>${traffic(used)}</strong></div><div><span>剩余流量</span><strong class="${limit && used !== null && used >= limit ? "expiry-warning" : "traffic-remaining"}">${remaining}</strong></div><div><span>累计总流量</span><strong>${traffic(total)}</strong></div></div>`;
 }
 function trafficMeter(n: NodeInfo): string {
+  const traffic = (value: number | null | undefined) => trafficBytes(n, value);
   const limit = valid(n.traffic_limit) ? n.traffic_limit : null;
   const used = valid(n.month_used) ? n.month_used : null;
   const percentage =
@@ -454,8 +457,8 @@ function trafficMeter(n: NodeInfo): string {
       ? "不限量"
       : limit === null || used === null
         ? "N/A"
-        : `${bytes(Math.max(0, limit - used))} / ${bytes(limit)}`;
-  return `<div class="meter-row traffic-meter" title="本期已用 ${bytes(used)}；剩余 / 周期额度 ${value}"><span class="meter-label">流量</span><span class="meter-number">${fmtPercent(percentage)}</span><div class="meter-wrap"><span class="meter-fill ${percentage !== null && percentage > 90 ? "meter-danger" : ""}" style="width:${percentage ?? 0}%"></span><span class="traffic-value">${html(value)}</span></div></div>`;
+        : `${traffic(Math.max(0, limit - used))} / ${traffic(limit)}`;
+  return `<div class="meter-row traffic-meter" title="本期已用 ${traffic(used)}；剩余 / 周期额度 ${value}"><span class="meter-label">流量</span><span class="meter-number">${fmtPercent(percentage)}</span><div class="meter-wrap"><span class="meter-fill ${percentage !== null && percentage > 90 ? "meter-danger" : ""}" style="width:${percentage ?? 0}%"></span><span class="traffic-value">${html(value)}</span></div></div>`;
 }
 function probePanel(n: NodeInfo): string {
   const cached = cachedHistory(n.id);
@@ -585,6 +588,8 @@ function renderNodePage(node: NodeInfo | undefined, id: number): string {
   const m = node.metrics,
     st = nodeState(node),
     validMonth = valid(node.month_used) ? node.month_used : null;
+  const traffic = (value: number | null | undefined) =>
+    trafficBytes(node, value);
   const sections = {
     overview: "概览",
     performance: "性能监视器",
@@ -640,7 +645,7 @@ function renderNodePage(node: NodeInfo | undefined, id: number): string {
         : points.map((p) =>
             valid(p[key]) ? Math.min(100, (p[key]! / peaks) * 100) : null,
           );
-    content = `${detailPanel("三网线路 / 网络探测", probePanel(node))}${detailPanel("流量额度与用量", trafficBlock(node))}${detailPanel("实时网络", grouped(["下载速度", speed(m?.net_rx)], ["上传速度", speed(m?.net_tx)], ["延迟", pingText(node)], ["本月已用流量（Hub）", bytes(validMonth)], ["本月接收", bytes(node.month_rx ?? m?.month_rx)], ["本月发送", bytes(node.month_tx ?? m?.month_tx)], ["累计接收", bytes(node.total_rx ?? m?.total_rx)], ["累计发送", bytes(node.total_tx ?? m?.total_tx)], ["流量限制", node.traffic_limit ? bytes(node.traffic_limit) : "未设置"]))}
+    content = `${detailPanel("三网线路 / 网络探测", probePanel(node))}${detailPanel("流量额度与用量", trafficBlock(node))}${detailPanel("实时网络", grouped(["下载速度", speed(m?.net_rx)], ["上传速度", speed(m?.net_tx)], ["延迟", pingText(node)], ["本月已用流量（Hub）", traffic(validMonth)], ["本月接收", traffic(node.month_rx ?? m?.month_rx)], ["本月发送", traffic(node.month_tx ?? m?.month_tx)], ["累计接收", traffic(node.total_rx ?? m?.total_rx)], ["累计发送", traffic(node.total_tx ?? m?.total_tx)], ["流量限制", node.traffic_limit === 0 ? "不限量" : traffic(node.traffic_limit)], ["当日接收（Hub）", traffic(node.day_rx)], ["当日发送（Hub）", traffic(node.day_tx)], ["本期起始（Hub）", node.month_start || "未提供"], ["流量计量", `${node.traffic_base === 1000 ? 1000 : 1024} 进制`]))}
       <div class="detail-chart-grid">${detailPanel("下载趋势", detailGraph("下载速率（相对峰值）", series("net_rx")))}${detailPanel("上传趋势", detailGraph("上传速率（相对峰值）", series("net_tx")))}</div><p class="detail-muted">趋势图纵轴按当前查询范围内的峰值归一化；实时速率与累计流量以 Hub 数据为准。</p>`;
   } else {
     content = `${detailPanel("系统和硬件", grouped(["操作系统", node.os || "未提供"], ["主机名", node.hostname || "未提供"], ["内核", node.kernel || "未提供"], ["系统架构", node.arch || "未提供"], ["虚拟化", node.virt || "未提供"], ["CPU 型号", node.cpu_name || "未提供"], ["CPU 核心", node.cpu_cores ?? "未提供"], ["内存总量", bytes(m?.mem_total ?? node.mem_total)], ["硬盘总量", bytes(m?.disk_total ?? node.disk_total)], ["网络地址", node.ip || "未公开"], ["到期剩余天数", expDays(node) === null ? "未设置" : `${expDays(node)} 天`], ["公开备注", node.public_remark || "—"]))}`;
